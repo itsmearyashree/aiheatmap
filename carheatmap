@@ -1,0 +1,82 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+from scipy.optimize import linear_sum_assignment
+import random
+
+# --------------------------
+# USER INPUT
+# --------------------------
+n = int(input("Enter parking grid size n (for n x n grid): "))
+m = int(input("Enter number of incoming cars per run: "))
+num_runs = int(input("Enter number of runs (e.g., 50 or 100): "))
+
+# --------------------------
+# OCCUPANCY GRID
+# --------------------------
+occupancy_count = np.zeros((n, n), dtype=int)
+
+# Spots list
+spots = [(i, j) for i in range(n) for j in range(n)]
+
+# --------------------------
+# MULTIPLE RUN SIMULATION
+# --------------------------
+for run in range(num_runs):
+
+    # Step 1: Random cars
+    cars = []
+    for i in range(m):
+        x_entry = -1
+        y_entry = random.randint(0, n-1)
+        cars.append((x_entry, y_entry))
+
+    # Step 2: Cost matrix
+    cost_matrix = np.zeros((m, n*n))
+    for i, (cx, cy) in enumerate(cars):
+        for j, (sx, sy) in enumerate(spots):
+            cost_matrix[i, j] = np.hypot(sx - cx, sy - cy)
+
+    # Step 3: Hungarian Algorithm
+    row_ind, col_ind = linear_sum_assignment(cost_matrix)
+
+    # Step 4: Update occupancy
+    for j in col_ind:
+        r, c = spots[j]
+        occupancy_count[r, c] += 1
+
+# --------------------------
+# CUSTOM HEATMAP COLORS
+# --------------------------
+colors = [
+    (1.0, 1.0, 0.6),  
+    (1.0, 0.7, 0.2),  
+    (0.75, 0.45, 0.2),
+    (0.45, 0.22, 0.05)
+]
+custom_cmap = LinearSegmentedColormap.from_list("yellow_orange_brown", colors)
+
+# --------------------------
+# PLOT HEATMAP
+# --------------------------
+plt.figure(figsize=(8, 6))
+plt.imshow(occupancy_count, cmap=custom_cmap, origin='upper')
+plt.colorbar(label="Times Assigned (across runs)")
+plt.title(f"Smart Parking Usage Heatmap over {num_runs} runs ({n}x{n})")
+plt.xlabel("Columns")
+plt.ylabel("Rows")
+plt.xticks(range(n))
+plt.yticks(range(n))
+plt.show()
+
+# --------------------------
+# TOP 5 SPOTS
+# --------------------------
+flat = occupancy_count.flatten()
+idxs = flat.argsort()[::-1][:5]
+
+print("\nTop 5 Most Used Parking Spots:")
+for i in idxs:
+    r = i // n
+    c = i % n
+    print(f"({r}, {c}) → used {occupancy_count[r, c]} times")
